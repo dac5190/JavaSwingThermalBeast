@@ -4,118 +4,111 @@ import oshi.hardware.HardwareAbstractionLayer;
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
-/**
- * Danger, completely vibe coded with Gemini, just got too excited while reading about Java chaos
- */
-
 
 @SuppressWarnings("serial")
 public class JlamaGpuBeast extends JFrame {
     private JComboBox<GraphicsCardWrapper> gpuDropdown;
-    private JLabel nameLabel;
-    private JLabel tempLabel;
-    private JLabel fahrenheitLabel;
-    private SystemInfo si = new SystemInfo();
+    private JLabel nameLabel, tempLabel, fahrenheitLabel, vramLabel;
+    private final SystemInfo si = new SystemInfo();
 
     public JlamaGpuBeast() {
-        super("Jlama Hardware Beast - Java");
-        setLayout(new BorderLayout(10, 10));
-        
-        // Create a panel to hold the "Select a GPU" text AND the dropdown
+        super("JavaSwingThermalBeast - Java 25");
+        setLayout(new BorderLayout(15, 15));
+
+        // --- TOP SECTION (Selector) ---
         JPanel topPanel = new JPanel();
-        topPanel.setLayout(new BoxLayout(topPanel, BoxLayout.Y_AXIS)); // Stack them vertically
-        
-        nameLabel = new JLabel("Select a GPU Hardware Source:", SwingConstants.CENTER);
-        nameLabel.setAlignmentX(Component.CENTER_ALIGNMENT); // Center it in the BoxLayout
-        
-        // Populate DropDown with detected GPUs
+        topPanel.setLayout(new BoxLayout(topPanel, BoxLayout.Y_AXIS));
+        topPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 0, 10));
+
+        JLabel selectorLabel = new JLabel("Select Hardware Source:", SwingConstants.CENTER);
+        selectorLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+
         HardwareAbstractionLayer hal = si.getHardware();
         List<GraphicsCard> cards = hal.getGraphicsCards();
         gpuDropdown = new JComboBox<>();
-        
+        gpuDropdown.setMaximumSize(new Dimension(350, 30));
+
         for (GraphicsCard card : cards) {
             gpuDropdown.addItem(new GraphicsCardWrapper(card));
         }
-        gpuDropdown.setMaximumSize(new Dimension(350, 30)); // Keep it from stretching too far
-        
-        topPanel.add(nameLabel);
-        topPanel.add(Box.createVerticalStrut(5)); // Add a 5px tiny gap between them
+
+        topPanel.add(selectorLabel);
+        topPanel.add(Box.createVerticalStrut(8));
         topPanel.add(gpuDropdown);
-        
-     // Add the WHOLE panel to the North
         add(topPanel, BorderLayout.NORTH);
 
-        // --- CENTER SECTION ---
+        // --- CENTER SECTION (Telemetry) ---
         JPanel centerPanel = new JPanel();
         centerPanel.setLayout(new BoxLayout(centerPanel, BoxLayout.Y_AXIS));
-        
+
+        nameLabel = new JLabel("---", SwingConstants.CENTER);
+        nameLabel.setFont(new Font("SansSerif", Font.ITALIC, 14));
+        nameLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+
         tempLabel = new JLabel("--°C", SwingConstants.CENTER);
-        tempLabel.setFont(new Font("Monospaced", Font.BOLD, 42));
+        tempLabel.setFont(new Font("Monospaced", Font.BOLD, 48));
         tempLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        
+
         fahrenheitLabel = new JLabel("--°F", SwingConstants.CENTER);
-        fahrenheitLabel.setFont(new Font("Monospaced", Font.BOLD, 42)); 
+        fahrenheitLabel.setFont(new Font("Monospaced", Font.BOLD, 32));
         fahrenheitLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        centerPanel.add(Box.createVerticalGlue()); // Push content to middle
+        vramLabel = new JLabel("VRAM: -- MB", SwingConstants.CENTER);
+        vramLabel.setFont(new Font("SansSerif", Font.BOLD, 18));
+        vramLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        centerPanel.add(Box.createVerticalGlue());
+        centerPanel.add(nameLabel);
         centerPanel.add(tempLabel);
         centerPanel.add(fahrenheitLabel);
-        centerPanel.add(Box.createVerticalGlue()); // Push content to middle
-
+        centerPanel.add(Box.createVerticalStrut(10));
+        centerPanel.add(vramLabel);
+        centerPanel.add(Box.createVerticalGlue());
         add(centerPanel, BorderLayout.CENTER);
-        
-        
 
-        
-
-        // The Event: When selection changes, update the name immediately
+        // --- EVENTS & HEARTBEAT ---
         gpuDropdown.addActionListener(e -> {
             GraphicsCardWrapper selected = (GraphicsCardWrapper) gpuDropdown.getSelectedItem();
-            if (selected != null) {
-                nameLabel.setText(selected.getCard().getName());
-            }
+            if (selected != null) nameLabel.setText(selected.getCard().getName());
         });
 
-        // 4. The Background HeartBeat
+        // Initialize name if cards exist
+        if (!cards.isEmpty()) nameLabel.setText(cards.get(0).getName());
+
         new Timer(1000, e -> updateTelemetry()).start();
 
-        setSize(400, 300);
+        setSize(400, 400);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         setVisible(true);
     }
 
-    
     private void updateTelemetry() {
         double celsius = si.getHardware().getSensors().getCpuTemperature();
-        
-        // The Conversion
         double fahrenheit = (celsius * 9 / 5) + 32;
+        GraphicsCardWrapper selected = (GraphicsCardWrapper) gpuDropdown.getSelectedItem();
 
         SwingUtilities.invokeLater(() -> {
-            // Update Celsius
             tempLabel.setText(String.format("%.1f°C", celsius));
-            
-            // Update Fahrenheit
             fahrenheitLabel.setText(String.format("%.1f°F", fahrenheit));
             
-            // Dynamic Coloring for both
+            if (selected != null) {
+                long vramMb = selected.getCard().getVRam() / (1024 * 1024);
+                vramLabel.setText("VRAM Capacity: " + vramMb + " MB");
+            }
+
             Color statusColor = (celsius > 75) ? Color.RED : new Color(0, 150, 0);
             tempLabel.setForeground(statusColor);
             fahrenheitLabel.setForeground(statusColor);
         });
     }
 
-    // Wrapper class so the JComboBox shows the Name instead of memory address
     class GraphicsCardWrapper {
         private final GraphicsCard card;
         public GraphicsCardWrapper(GraphicsCard card) { this.card = card; }
         public GraphicsCard getCard() { return card; }
-        @Override
-        public String toString() { return card.getName(); }
+        @Override public String toString() { return card.getName(); }
     }
-    
-    
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(JlamaGpuBeast::new);
